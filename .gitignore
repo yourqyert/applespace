@@ -1,0 +1,6 @@
+/.idea
+applespace.iml
+logs/
+.idea/
+*.iml
+node_modules/

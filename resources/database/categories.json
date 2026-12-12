@@ -1,0 +1,59 @@
+[
+  {
+    "id": 0,
+    "name": "Laptops",
+    "description": "ноутбуки",
+    "isActive": true,
+    "keywords": [
+      "ноут",
+      "mac",
+      "laptop"
+    ],
+    "createdAt": "2026-12-10T20:12:00.000Z",
+    "lastEditAt": "2026-12-10T20:12:00.000Z"
+  },
+  {
+    "id": 1,
+    "name": "Smartphones",
+    "description": "Смартфоны",
+    "isActive": true,
+    "keywords": [
+      "smartphones"
+    ],
+    "createdAt": "2026-12-10T20:12:00.000Z",
+    "lastEditAt": "2026-12-10T20:12:00.000Z"
+  },
+  {
+    "id": 2,
+    "name": "Tablets",
+    "description": "Планшеты",
+    "isActive": true,
+    "keywords": [
+      "tablets"
+    ],
+    "createdAt": "2026-12-10T20:12:00.000Z",
+    "lastEditAt": "2026-12-10T20:12:00.000Z"
+  },
+  {
+    "id": 3,
+    "name": "Audio",
+    "description": "Аудиотехника",
+    "isActive": true,
+    "keywords": [
+      "audio"
+    ],
+    "createdAt": "2026-12-10T20:12:00.000Z",
+    "lastEditAt": "2026-12-10T20:12:00.000Z"
+  },
+  {
+    "id": 4,
+    "name": "Accessories",
+    "description": "Аксессуары",
+    "isActive": true,
+    "keywords": [
+      "accessories"
+    ],
+    "createdAt": "2026-12-10T20:12:00.000Z",
+    "lastEditAt": "2026-12-10T20:12:00.000Z"
+  }
+]

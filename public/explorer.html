@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>API Explorer · AppleSpace</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/explorer.css">
+    <script src="/explorer.js" defer></script>
+</head>
+<body>
+<header>
+    <div class="wrap nav"><strong>applespace</strong><nav aria-label="Main"><a href="/">Catalog</a><a href="/explorer" aria-current="page">API Explorer</a></nav></div>
+</header>
+<main class="wrap explorer">
+    <h1>API Explorer</h1>
+    <p class="lede">Run requests against the catalog and inspect the server’s response.</p>
+    <div class="workspace">
+        <section class="panel composer" aria-labelledby="request-title">
+            <h2 id="request-title">Request</h2>
+            <form id="request-form">
+                <label>Operation<select id="operation"></select></label>
+                <div id="parameters"></div>
+                <div class="endpoint">
+                    <label>Method<select id="method">
+                        <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+                    </select></label>
+                    <label>Request path<input id="path" required spellcheck="false"></label>
+                </div>
+                <label id="body-field" hidden>JSON body<textarea id="body" rows="8" spellcheck="false"></textarea></label>
+                <p id="request-error" class="error" role="alert"></p>
+                <div class="actions"><button id="send" type="submit">Send request →</button>
+                    <button id="customize" type="button">Edit as custom</button></div>
+            </form>
+        </section>
+        <section class="panel result" aria-labelledby="response-title">
+            <div class="result-head"><h2 id="response-title">Response</h2><output id="status" role="status">Ready</output></div>
+            <div id="receipt" hidden><span id="sent-path"></span><span id="elapsed"></span></div>
+            <pre id="response" tabindex="0" aria-label="Response body">Send a request to see its response.</pre>
+            <details id="headers" hidden><summary>Response headers</summary><pre id="header-values"></pre></details>
+        </section>
+    </div>
+</main>
+</body>
+</html>

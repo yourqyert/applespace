@@ -1,0 +1,35 @@
+.explorer { padding-block: 48px; }
+.explorer h1 { font-size: clamp(34px, 5vw, 48px); }
+.lede { margin: 10px 0 30px; color: #555965; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 18px; align-items: start; }
+.panel { border: 1px solid #dcdfe7; border-radius: 16px; padding: 24px; min-width: 0; }
+.panel h2 { font-size: 20px; }
+.composer { background: white; }
+.composer form { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
+.composer select, .composer input, .composer textarea { width: 100%; }
+#parameters { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; }
+#parameters:empty, #request-error:empty { display: none; }
+#request-error { margin: 0; }
+.endpoint { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; }
+#method, #path, #body, .result pre, #receipt { font: 13px/1.6 Consolas, ui-monospace, monospace; }
+#path[readonly], #method:disabled { background: #f4f6fa; color: #3e475b; opacity: 1; }
+#body { min-height: 90px; resize: vertical; padding: 12px; border: 1px solid #bfc5d2; border-radius: 9px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#send { background: #254dba; }
+#customize { background: #edf1fb; color: #244493; }
+.result { background: #18202d; color: #f7f9fc; border-color: #18202d; }
+.result-head, #receipt { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#status { border-radius: 5px; padding: 3px 8px; font-size: 13px; background: #333f51; }
+#status[data-state="ok"] { background: #164d42; color: #b4f4dc; }
+#status[data-state="error"] { background: #652e38; color: #ffe1e2; }
+#receipt { flex-wrap: wrap; color: #b8c7db; margin-top: 18px; overflow-wrap: anywhere; }
+.result pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#response { margin: 18px 0 0; border-top: 1px solid #374356; padding-top: 16px; max-height: 58vh; min-height: 160px; overflow: auto; color: #d4e5f4; }
+.result details { border-top: 1px solid #374356; margin-top: 16px; padding-top: 12px; font-size: 14px; color: #cdd8e6; }
+.result summary { cursor: pointer; }
+.explorer [hidden] { display: none; }
+@media (max-width: 760px) {
+    .workspace { grid-template-columns: minmax(0, 1fr); }
+    .explorer { padding-block: 28px; }
+    .panel { padding: 18px; }
+}

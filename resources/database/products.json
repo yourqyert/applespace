@@ -1,0 +1,152 @@
+[
+    {
+        "id": 0,
+        "name": "MacBook Air",
+        "brand": "Apple",
+        "price": 799990,
+        "stock": 15,
+        "category": 0,
+        "isActive": true,
+        "keywords": [
+            "macbook",
+            "mac",
+            "laptop"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "id": 1,
+        "name": "MacBook Pro",
+        "brand": "Apple",
+        "price": 1199990,
+        "stock": 7,
+        "category": 0,
+        "isActive": true,
+        "keywords": [
+            "macbook",
+            "laptop"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "id": 2,
+        "name": "iPhone 17",
+        "brand": "Apple",
+        "price": 549990,
+        "stock": 21,
+        "category": 1,
+        "isActive": true,
+        "keywords": [
+            "iphone",
+            "phone"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "id": 3,
+        "name": "iPhone 18 Pro",
+        "brand": "Apple",
+        "price": 1199990,
+        "stock": 12,
+        "category": 1,
+        "isActive": true,
+        "keywords": [
+            "iphone",
+            "phone"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "id": 4,
+        "name": "iPad Air",
+        "brand": "Apple",
+        "price": 329990,
+        "stock": 9,
+        "category": 2,
+        "isActive": true,
+        "keywords": [
+            "ipad",
+            "tablet"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "id": 5,
+        "name": "iPad mini",
+        "brand": "Apple",
+        "price": 299990,
+        "stock": 5,
+        "category": 2,
+        "isActive": true,
+        "keywords": [
+            "ipad",
+            "tablet"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "id": 6,
+        "name": "AirPods Pro",
+        "brand": "Apple",
+        "price": 119990,
+        "stock": 18,
+        "category": 3,
+        "isActive": true,
+        "keywords": [
+            "airpods",
+            "headphones"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "id": 7,
+        "name": "Magic Keyboard",
+        "brand": "Apple",
+        "price": 79990,
+        "stock": 11,
+        "category": 4,
+        "isActive": true,
+        "keywords": [
+            "keyboard",
+            "mac"
+        ],
+        "createdAt": "2026-12-10T20:12:00.000Z",
+        "lastEditAt": "2026-12-10T20:12:00.000Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "ipad mini",
+            "tablet",
+            "ipad",
+            "oled"
+        ],
+        "name": "iPad mini OLED",
+        "brand": "Apple",
+        "price": 549990,
+        "stock": 3,
+        "category": 2,
+        "id": 8,
+        "createdAt": "2026-12-10T21:59:44.751Z",
+        "lastEditAt": "2026-12-10T21:59:44.751Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [],
+        "name": "Studio Display",
+        "brand": "Apple",
+        "price": 799990,
+        "stock": 4,
+        "category": 4,
+        "id": 9,
+        "createdAt": "2026-12-10T22:21:15.787Z",
+        "lastEditAt": "2026-12-10T22:21:15.787Z"
+    }
+]
