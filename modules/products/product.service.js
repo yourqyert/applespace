@@ -56,11 +56,9 @@ async function deleteProductById(id) {
 
 // PUT
 async function editProductById(id, newData) {
-    const previous = await requireProduct(id);
-    if (newData && typeof newData === "object" && !Array.isArray(newData)) {
-        newData = { isActive: previous.isActive, keywords: previous.keywords, ...newData };
-    }
-    return repository.editProductById(id, await validatedProduct(newData));
+    await requireProduct(id);
+    const replacement = await validatedProduct(normalizeProduct(newData));
+    return repository.editProductById(id, replacement, { replace: true });
 }
 
 async function patchProductById(id, changes) {
@@ -101,12 +99,15 @@ async function getProductById(id) {
 async function getFilteredProducts(filters = {}) {
     if (typeof filters.category === "string") {
         const categories = await categoryRepository.getAllCategories();
-        const name = filters.category.toLowerCase();
-        const ids = categories.filter(category => category.name.toLowerCase() === name)
+        const name = filters.category.trim().toLowerCase();
+
+        const ids = categories
+            .filter(category => category.name.toLowerCase() === name)
             .map(category => category.id);
-        if (!ids.length) return [];
+
         filters = { ...filters, category: ids };
     }
+
     return repository.getFilteredProducts(filters);
 }
 

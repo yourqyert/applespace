@@ -4,7 +4,7 @@
         "name": "MacBook Air",
         "brand": "Apple",
         "price": 799990,
-        "stock": 15,
+        "stock": 1,
         "category": 0,
         "isActive": true,
         "keywords": [
@@ -13,7 +13,7 @@
             "laptop"
         ],
         "createdAt": "2026-12-10T20:12:00.000Z",
-        "lastEditAt": "2026-12-10T20:12:00.000Z"
+        "lastEditAt": "2026-12-13T10:04:25.146Z"
     },
     {
         "id": 1,
@@ -148,5 +148,160 @@
         "id": 9,
         "createdAt": "2026-12-10T22:21:15.787Z",
         "lastEditAt": "2026-12-10T22:21:15.787Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [],
+        "name": "Studio",
+        "brand": "Apple",
+        "price": 799990,
+        "stock": 4,
+        "category": 4,
+        "id": 10,
+        "createdAt": "2026-12-13T13:32:02.456Z",
+        "lastEditAt": "2026-12-13T13:32:02.456Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "airtag",
+            "gps"
+        ],
+        "name": "Apple AirTag",
+        "brand": "Apple",
+        "price": 7000,
+        "stock": 5,
+        "category": 4,
+        "id": 11,
+        "createdAt": "2026-12-13T13:36:24.851Z",
+        "lastEditAt": "2026-12-18T17:12:20.807Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "phone",
+            "ios",
+            "camera"
+        ],
+        "name": "iPhone 16",
+        "brand": "Apple",
+        "price": 399990,
+        "stock": 14,
+        "category": 1,
+        "id": 12,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "phone",
+            "ios",
+            "plus"
+        ],
+        "name": "iPhone 16 Plus",
+        "brand": "Apple",
+        "price": 469990,
+        "stock": 8,
+        "category": 1,
+        "id": 13,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "tablet",
+            "oled",
+            "ipad"
+        ],
+        "name": "iPad Pro 11-inch",
+        "brand": "Apple",
+        "price": 599990,
+        "stock": 6,
+        "category": 2,
+        "id": 14,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "earbuds",
+            "wireless",
+            "bluetooth"
+        ],
+        "name": "AirPods 4",
+        "brand": "Apple",
+        "price": 79990,
+        "stock": 19,
+        "category": 3,
+        "id": 15,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "headphones",
+            "noise cancelling",
+            "bluetooth"
+        ],
+        "name": "AirPods Max",
+        "brand": "Apple",
+        "price": 309990,
+        "stock": 3,
+        "category": 3,
+        "id": 16,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "speaker",
+            "siri",
+            "smart home"
+        ],
+        "name": "HomePod mini",
+        "brand": "Apple",
+        "price": 59990,
+        "stock": 9,
+        "category": 3,
+        "id": 17,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "mouse",
+            "wireless",
+            "mac"
+        ],
+        "name": "Magic Mouse",
+        "brand": "Apple",
+        "price": 49990,
+        "stock": 12,
+        "category": 4,
+        "id": 18,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
+    },
+    {
+        "isActive": true,
+        "keywords": [
+            "stylus",
+            "drawing",
+            "ipad"
+        ],
+        "name": "Apple Pencil Pro",
+        "brand": "Apple",
+        "price": 79990,
+        "stock": 7,
+        "category": 4,
+        "id": 19,
+        "createdAt": "2026-12-18T16:58:42.974Z",
+        "lastEditAt": "2026-12-18T16:58:42.974Z"
     }
 ]

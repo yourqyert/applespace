@@ -1,62 +1,129 @@
 # AppleSpace
 
-Web Technologies 2 — Assignment 1. Electronics Shop Catalog.
+Web Technologies 2 (Back End) · Assignment 2 · Web Application Architecture with Express
 
-A framework-free Node.js HTTP server with a JSON-backed product catalog and category management. No npm dependencies.
+AppleSpace is an electronics catalog built with Express 5 and JavaScript ES modules. The dashboard manages products and categories, tracks inventory and highlights products with five or fewer units left. Prices are in Kazakhstani tenge (₸).
 
-## Run
+## Run locally
 
-Use a current Node.js LTS release. From the project root:
+Use Node.js 20.11 or newer and npm. Run these commands from the project root.
 
 ```sh
+npm ci
 npm start
 ```
 
-Open http://localhost:3000. `npm run dev` enables watch mode. Set `PORT` to override the port or `HOST=127.0.0.1` to bind only to loopback.
+- [Catalog](http://localhost:3000/) — search, filter, sort and edit records.
+- [API Explorer](http://localhost:3000/explorer) — send HTTP requests and inspect responses. Changes made here affect the same data as the catalog.
 
-Open **API Explorer** from the catalog or visit `/explorer`. Choose a product or category operation, fill in its parameters and click **Send request**. The response panel shows the HTTP status, elapsed time, body and headers. **Edit as custom** lets you change the method, path, query or raw JSON to test error responses. Requests use the same database as the catalog.
-
-Run `npm test` for HTTP integration checks against a temporary database.
+Use `npm run dev` to restart the server automatically when source files change. The default port is 3000. Set `PORT` to change it or `HOST=127.0.0.1` to restrict access to the local machine.
 
 ## Architecture
 
-`server.js` starts the HTTP server and attaches the logger and router. `router.js` serves static files and dispatches API requests. Each resource has routes, a controller, a service, a repository and a validator. Shared HTTP and storage helpers live in `modules/utils`. Data is stored in `resources/database`. `logs/requests.log` is generated automatically.
+| Component | Responsibility |
+| --- | --- |
+| `server.js` | Starts the HTTP listener using the configured host and port. |
+| `app.js` | Sets up Express, JSON parsing, static files, API routes and error handling. |
+| `router.js` and `*.routes.js` | Mount resource routers and connect HTTP methods to middleware and controllers. |
+| `*.controller.js` | Reads request parameters and sends HTTP responses. |
+| `*.service.js` | Applies business rules, including category lookup and deletion restrictions. |
+| `*.repository.js` | Retrieves, filters and saves records. |
+| `modules/middleware/` | Logs requests, validates input and handles errors. |
+| `public/` | Provides the dashboard and API Explorer. |
 
-## Required API
+Express replaced three pieces of the original HTTP server. `express.json()` parses request bodies, `express.static()` serves the front end, and `Router` matches methods and paths while exposing route parameters through `req.params`.
 
-- `GET /api/products` — list products.
-- `GET /api/products?category=0` or `?category=Laptops` — category filter.
-- `GET /api/products/0` — product details.
-- `POST /api/products` — create a product. Example body:
+The server reads and writes `resources/database/products.json` and `resources/database/categories.json` asynchronously. Writes are queued within one process and use a temporary file followed by a rename. Run one server per data directory. Request logs are stored in `logs/requests.log`.
+
+## REST API
+
+Use either `/api/products` or `/api/categories` as the collection path. Send JSON bodies with `Content-Type: application/json`.
+
+| Method | Path | Success |
+| --- | --- | --- |
+| GET | Collection | 200 with `data` and `pagination` |
+| GET | Collection + `/:id` | 200 with one record |
+| POST | Collection | 201 with the created record |
+| PUT | Collection + `/:id` | 200 with the replacement record |
+| PATCH | Collection + `/:id` | 200 with the updated record |
+| DELETE | Collection + `/:id` | 204 with an empty body |
+
+### Products
+
+POST and PUT require a name, brand, non-negative price, non-negative integer stock and an existing category. Supply the category as a numeric ID or a unique category name. The server stores its numeric ID.
 
 ```json
-{"name":"iPhone 16","brand":"Apple","price":449990,"stock":5,"category":1}
+{
+  "name": "Magic Trackpad",
+  "brand": "Apple",
+  "price": 74990,
+  "stock": 8,
+  "category": "Accessories"
+}
 ```
 
-`isActive` defaults to true and `keywords` defaults to an empty array. IDs and timestamps are generated on the server. Product writes accept either a numeric category ID or a unique existing category name (case-insensitive). Stored records and responses use the numeric ID. The project ideas sheet suggests a string for this field.
+On POST and PUT, omitted `isActive` and `keywords` default to `true` and `[]`. PUT replaces all editable fields, including resetting omitted optional fields to those defaults. To change only the stock, send `{"stock": 4}` with PATCH. Other fields retain their values.
 
-## Additional API
+### Categories
 
-| Operation | Products | Categories |
+POST and PUT require all four editable fields.
+
+```json
+{
+  "name": "Displays",
+  "description": "External monitors",
+  "keywords": ["screen", "monitor"],
+  "isActive": true
+}
+```
+
+Move products to another category before deleting their category. For both resources, PATCH requires at least one editable field. The server manages `id`, `createdAt` and `lastEditAt`.
+
+### Search and pagination
+
+Try [a filtered product query](http://localhost:3000/api/products?category=Accessories&search=magic&sort=price&order=desc&page=1&limit=5). Search uses case-insensitive partial matches. The API filters and sorts before selecting the requested page.
+
+- Both resources support `search`, `name`, `isActive`, `sort`, `order`, `page` and `limit`.
+- Products also support `category`, `brand`, `inStock`, `minPrice`, `maxPrice`, `minStock` and `maxStock`.
+- Sort either resource by `id`, `name`, `createdAt` or `lastEditAt`. Products also support `brand`, `price` and `stock`. Categories also support `description`.
+- Defaults are `sort=id`, `order=asc`, `page=1` and `limit=20`. Use `order=desc` to reverse the order.
+
+A search with no matches returns HTTP 200 and an empty array.
+
+```json
+{
+  "data": [],
+  "pagination": { "page": 1, "limit": 20, "totalItems": 0, "totalPages": 0 }
+}
+```
+
+### Additional operations
+
+Both resources support PATCH on `/:id/activate` and `/:id/deactivate`. Products also support the following operations under `/api/products`.
+
+| Method | Path | Action |
 | --- | --- | --- |
-| List | `GET /api/products` | `GET /api/categories` |
-| Search | `GET /api/products?search=mac` | `GET /api/categories?search=laptop` |
-| Read one | `GET /api/products/:id` | `GET /api/categories/:id` |
-| Create | `POST /api/products` | `POST /api/categories` |
-| Update | `PUT /api/products/:id` | `PUT /api/categories/:id` |
-| Update selected fields | `PATCH /api/products/:id` | `PATCH /api/categories/:id` |
-| Delete | `DELETE /api/products/:id` | `DELETE /api/categories/:id` |
-
-Search matches a substring in the name, brand or keywords for products, and in the name, description or keywords for categories. PATCH accepts a non-empty JSON object of editable fields, such as `{"stock":5}`. The server preserves omitted fields and rejects changes to IDs and timestamps. A successful DELETE by ID returns 204 with an empty body.
-
-Products support PUT and DELETE by ID, bulk POST at `/api/products/bulk`, GET `/api/products/active` and `/inactive`, PATCH `/:id/activate` and `/:id/deactivate`, POST `/:id/keywords`, DELETE `/:id/keywords` and DELETE `/:id/keywords/remove` (JSON body `{"keyword":"mac"}`). Categories support GET, POST, PUT, DELETE and activation/deactivation. A category referenced by products cannot be deleted.
-
-Product query filters: `name`, `brand`, `category`, `minPrice`, `maxPrice`, `minStock`, `maxStock`, `inStock`, `isActive`, `search`, `sortBy`, `sortOrder`, `page`, `limit`.
+| POST | `/bulk` | Create an array of products |
+| GET | `/active` or `/inactive` | List products by status |
+| POST | `/:id/keywords` | Add a keyword using `{"keyword":"wireless"}` |
+| DELETE | `/:id/keywords/remove` | Remove a keyword using the same body |
+| DELETE | `/:id/keywords` | Clear all keywords |
 
 ## Error handling
 
-API errors use `{"error":"..."}`. Invalid JSON and invalid product data return 400, unknown resources 404, unsupported API methods 405 (with Allow), and unexpected errors 500. Missing data files are initialized as empty arrays. A malformed data file returns 500 instead of being overwritten.
+Errors include `error`, `message` and `requestId`. Validation errors can include field-level `details`. Match the request ID to the server log when investigating a failed request.
 
-## Limitations
+| Status | Meaning |
+| --- | --- |
+| 400 | Invalid JSON, fields or query values |
+| 404 | Unknown record or route |
+| 405 | Unsupported method on a known endpoint |
+| 409 | Category still contains products |
+| 500 | Unexpected failure, including malformed stored JSON |
 
-Demo prices and inventory are fictional. Run one server process per database directory. It serializes mutations and replaces each JSON file atomically. Numeric IDs based on the maximum existing ID can be reused after deletion. The assignment also requires a separate PDF report with screenshots (including the Postman error cases), a ZIP of the project and a defense.
+## Manual checks
+
+1. In the catalog, select **Low stock** and check that all results have at most five units. Reset the filters.
+2. In API Explorer, create a product with the example body and note the returned ID.
+3. PATCH the product with `{"isActive":false,"keywords":["demo"]}`. PUT the original example body to the same ID. Check that the ID and creation time stay unchanged and the optional fields return to their defaults.
+4. Restart the server, retrieve the same ID and delete the sample product. A subsequent GET should return 404.

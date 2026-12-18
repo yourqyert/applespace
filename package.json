@@ -1,15 +1,17 @@
 {
   "name": "applespace",
-  "version": "0.1-dev",
+  "version": "0.2-dev",
   "main": "server.js",
   "type": "module",
   "scripts": {
-    "test": "node --test",
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
   "keywords": [],
   "author": "yourqyert",
   "license": "ISC",
-  "description": "Backend for the WEB Technologies course (Electronics shop)"
+  "description": "Backend for the WEB Technologies course (Electronics shop)",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
 }

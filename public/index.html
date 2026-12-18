@@ -1,73 +1,88 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>AppleSpace — Electronics catalog</title>
-    <link rel="stylesheet" href="/style.css" />
-    <script src="/app.js" defer></script>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/inventory.css">
+    <script type="module" src="/app.js"></script>
 </head>
 <body>
 <header>
-    <div class="wrap nav"><strong>applespace</strong><nav aria-label="Main"><a href="/" aria-current="page">Catalog</a><a href="/explorer">API Explorer</a></nav></div>
+    <div class="wrap nav">
+        <strong>applespace</strong>
+        <nav aria-label="Main"><a href="/" aria-current="page">Catalog</a><a href="/explorer">API Explorer</a></nav>
+    </div>
 </header>
 <main class="wrap">
     <section class="intro">
-        <p class="eyebrow">APPLESPACE / CATALOG</p>
-        <h1>Explore the catalog.</h1>
-        <p>Browse electronics, filter by category and add products.</p>
+        <h1>Catalog</h1>
+        <p class="summary" aria-label="Catalog totals">
+            <span><b id="total">—</b> products</span>
+            <span><b id="count">—</b> categories</span>
+            <span><b id="units">—</b> units in stock</span>
+            <button id="low-toggle" aria-pressed="false" title="Show products with 5 units or fewer"><b id="low">—</b> low stock (≤ 5)</button>
+        </p>
     </section>
-    <section aria-labelledby="catalog-title">
+    <section aria-label="Catalog">
         <div class="section-head">
-            <h2 id="catalog-title">Products</h2>
-            <div class="catalog-filters">
-                <label>Search by name
-                    <input id="product-search" type="search" placeholder="e.g. MacBook" />
-                </label>
-                <label>Category
-                    <select id="filter"><option value="">All categories</option></select>
-                </label>
+            <div class="tabs">
+                <button id="products" aria-pressed="true">Products</button>
+                <button id="categories" aria-pressed="false">Categories</button>
             </div>
+            <button id="add">Add product</button>
         </div>
-        <p id="catalog-error" role="alert" class="error"></p>
-        <p id="product-status" role="status"></p>
-        <div id="products" class="products" aria-live="polite"></div>
-    </section>
-    <section class="form-panel" aria-labelledby="form-title">
-        <h2 id="form-title">Add a product</h2>
-        <p>Enter the product details to save it to the catalog.</p>
-        <template id="product-fields">
-            <label>Product name<input name="name" placeholder="MacBook Air" required /></label>
-            <label>Brand<input name="brand" placeholder="Apple" required /></label>
-            <label>Price (KZT)<input name="price" type="number" min="0" step="0.01" required /></label>
-            <label>Stock<input name="stock" type="number" min="0" step="1" required /></label>
-            <label>Category<select name="category" required></select></label>
-            <label>Keywords<input name="keywords" placeholder="macbook, laptop" /></label>
-            <label class="check"><input type="checkbox" name="isActive" checked /> Active</label>
-        </template>
-        <form id="product-form">
-            <button type="submit">Add product</button>
-        </form>
-        <p id="form-message" role="status" aria-live="polite"></p>
-    </section>
-    <section id="add-category" class="form-panel" aria-labelledby="category-title">
-        <h2 id="category-title">Add a category</h2>
-        <template id="category-fields">
-            <label>Category name<input name="name" placeholder="Displays" required /></label>
-            <label>Description<input name="description" placeholder="Desktop monitors" /></label>
-            <label>Keywords<input name="keywords" placeholder="display, monitor" /></label>
-            <label class="check"><input name="isActive" type="checkbox" checked /> Active</label>
-        </template>
-        <form id="category-form">
-            <button type="submit">Add category</button>
-        </form>
-        <p id="category-message" role="status"></p>
-    </section>
-    <section id="categories" aria-labelledby="categories-title">
-        <h2 id="categories-title">Categories</h2>
-        <p id="category-list-status" role="status"></p>
-        <ul id="category-list"></ul>
+        <div class="catalog-filters">
+            <input id="search" aria-label="Search catalog" type="search" placeholder="Search products…">
+            <button id="toggle" aria-expanded="false" aria-controls="options">Filters</button>
+            <div id="options">
+            <label id="category-filter">Category<select id="filter"></select></label>
+            <label>Status<select id="status">
+                <option value="">All statuses</option><option value="true">Active</option><option value="false">Inactive</option>
+            </select></label>
+            <label>Sort by<select id="sort"></select></label>
+            <label>Order<select id="direction"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label>
+            </div>
+            <button id="reset">Reset</button>
+        </div>
+        <div id="feedback" role="status"></div>
+        <div id="records" class="products"></div>
+        <footer>
+            <span id="range" aria-live="polite"></span>
+            <label>Per page<select id="limit"><option>6</option><option>12</option><option>20</option></select></label>
+            <div class="pages">
+                <button id="prev" aria-label="Previous page">Previous</button>
+                <span id="page"></span>
+                <button id="next" aria-label="Next page">Next</button>
+            </div>
+        </footer>
     </section>
 </main>
+<dialog aria-labelledby="title">
+    <div class="heading"><h2 id="title"></h2><button id="close" aria-label="Close">×</button></div>
+    <form id="editor">
+        <div id="fields"></div>
+        <p id="error" role="alert"></p>
+        <div id="controls"></div>
+    </form>
+</dialog>
+<template id="common">
+    <label class="wide">Name<input name="name" required autofocus></label>
+</template>
+<template id="product">
+    <label>Brand<input name="brand" required></label>
+    <label>Category<select name="category" required></select></label>
+    <label>Price (₸)<input name="price" type="number" min="0" step="any" required></label>
+    <label>Stock<input name="stock" type="number" min="0" step="1" required></label>
+</template>
+<template id="category">
+    <label class="wide">Description<input name="description"></label>
+</template>
+<template id="extra">
+    <label class="wide">Keywords<input name="keywords" placeholder="Separate with commas"></label>
+    <label class="check wide"><input name="isActive" type="checkbox" checked>Active</label>
+</template>
+<div id="toast" role="status"></div>
 </body>
 </html>

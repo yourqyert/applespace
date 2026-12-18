@@ -1,10 +1,9 @@
 import * as service from "./product.service.js";
 import { runWrite } from "../utils/storage.js";
+import { createError } from "../utils/http.js";
 
-import { sendJson, sendNoContent, createError, readBody } from "../utils/http.js";
-
-function parseFilters(url) {
-    const filters = Object.fromEntries(url.searchParams);
+function parseFilters(query) {
+    const filters = { ...query };
 
     const numberFields = [
         "minPrice",
@@ -20,9 +19,19 @@ function parseFilters(url) {
         "inStock"
     ];
 
+    for (const [field, value] of Object.entries(filters)) {
+        if (typeof value !== "string") {
+            throw createError(`Invalid ${field}`, 400);
+        }
+    }
+
     if (filters.category !== undefined && /^\d+$/.test(filters.category)) {
         const category = Number(filters.category);
-        if (!Number.isSafeInteger(category)) throw createError("Invalid category", 400);
+
+        if (!Number.isSafeInteger(category)) {
+            throw createError("Invalid category", 400);
+        }
+
         filters.category = category;
     }
 
@@ -34,8 +43,8 @@ function parseFilters(url) {
                 throw createError(`Invalid ${field}`, 400);
             }
 
-            if (["category", "minStock", "maxStock", "page", "limit"].includes(field)
-                && !Number.isInteger(value)) {
+            if (["minStock", "maxStock", "page", "limit"].includes(field)
+                && !Number.isSafeInteger(value)) {
                 throw createError(`Invalid ${field}`, 400);
             }
 
@@ -57,127 +66,154 @@ function parseFilters(url) {
         }
     }
 
-    for (const [min, max] of [["minPrice", "maxPrice"], ["minStock", "maxStock"]]) {
-        if (filters[min] !== undefined && filters[max] !== undefined && filters[min] > filters[max]) {
+    for (const [min, max] of [
+        ["minPrice", "maxPrice"],
+        ["minStock", "maxStock"]
+    ]) {
+        if (filters[min] !== undefined
+            && filters[max] !== undefined
+            && filters[min] > filters[max]) {
             throw createError(`${min} cannot exceed ${max}`, 400);
         }
     }
-    if (filters.sortOrder !== undefined && !["asc", "desc"].includes(filters.sortOrder)) {
-        throw createError("Invalid sortOrder", 400);
+
+    for (const field of ["order", "sortOrder"]) {
+        if (filters[field] !== undefined
+            && !["asc", "desc"].includes(filters[field])) {
+            throw createError(`Invalid ${field}`, 400);
+        }
     }
+
     return filters;
 }
 
 class ProductController {
 
     // GET
-    static async getProducts(req, res, url) {
-        const filters = parseFilters(url);
+    static async getProducts(req, res) {
+        const filters = parseFilters(req.query);
+        const products = await service.getFilteredProducts(filters);
 
-        const products = Object.keys(filters).length > 0
-            ? await service.getFilteredProducts(filters)
-            : await service.getAllProducts();
-
-        return sendJson(res, 200, products);
+        return res.status(200).json(products);
     }
 
-    static async getProductById(req, res, id) {
-        const product = await service.getProductById(Number(id));
+    static async getProductById(req, res) {
+        const id = Number(req.params.id);
+        const product = await service.getProductById(id);
 
         if (!product) {
             throw createError("Product not found", 404);
         }
 
-        return sendJson(res, 200, product);
+        return res.status(200).json(product);
     }
 
     static async getActiveProducts(req, res) {
         const products = await service.getActiveProducts();
 
-        return sendJson(res, 200, products);
+        return res.status(200).json(products);
     }
 
     static async getInactiveProducts(req, res) {
         const products = await service.getInactiveProducts();
 
-        return sendJson(res, 200, products);
+        return res.status(200).json(products);
     }
 
     // POST
     static async addProduct(req, res) {
-        const body = await readBody(req);
+        const body = req.body;
         const product = await runWrite(() => service.addProduct(body));
 
-        return sendJson(res, 201, product);
+        return res.status(201).json(product);
     }
 
     static async addProducts(req, res) {
-        const body = await readBody(req);
+        const body = req.body;
 
         await runWrite(() => service.addProducts(body));
 
-        return sendJson(res, 201, {
+        return res.status(201).json({
             message: "Products created successfully",
             count: body.length
         });
     }
 
     // PUT
-    static async editProduct(req, res, id) {
-        const body = await readBody(req);
-        const product = await runWrite(() => service.editProductById(Number(id), body));
+    static async editProduct(req, res) {
+        const id = Number(req.params.id);
+        const body = req.body;
 
-        return sendJson(res, 200, product);
+        const product = await runWrite(() => service.editProductById(id, body));
+
+        return res.status(200).json(product);
     }
 
     // PATCH
-    static async patchProduct(req, res, id) {
-        const body = await readBody(req);
+    static async patchProduct(req, res) {
+        const id = Number(req.params.id);
+        const body = req.body;
+
         const updated = await runWrite(() => service.patchProductById(id, body));
-        return sendJson(res, 200, updated);
+
+        return res.status(200).json(updated);
     }
 
     // DELETE
-    static async deleteProduct(req, res, id) {
-        await runWrite(() => service.deleteProductById(Number(id)));
+    static async deleteProduct(req, res) {
+        const id = Number(req.params.id);
 
-        return sendNoContent(res);
+        await runWrite(() => service.deleteProductById(id));
+
+        return res.status(204).end();
     }
 
     // ACTIVATION
-    static async activateProduct(req, res, id) {
-        const product = await runWrite(() => service.activateProduct(Number(id)));
+    static async activateProduct(req, res) {
+        const id = Number(req.params.id);
 
-        return sendJson(res, 200, product);
+        const product = await runWrite(() => service.activateProduct(id));
+
+        return res.status(200).json(product);
     }
 
-    static async deactivateProduct(req, res, id) {
-        const product = await runWrite(() => service.deactivateProduct(Number(id)));
+    static async deactivateProduct(req, res) {
+        const id = Number(req.params.id);
 
-        return sendJson(res, 200, product);
+        const product = await runWrite(() => service.deactivateProduct(id));
+
+        return res.status(200).json(product);
     }
 
     // KEYWORDS
-    static async addProductKeyword(req, res, id) {
-        const body = await readBody(req);
+    static async addProductKeyword(req, res) {
+        const id = Number(req.params.id);
+        const body = req.body;
 
-        const product = await runWrite(() => service.addProductKeyword(Number(id), body?.keyword));
+        const product = await runWrite(() =>
+            service.addProductKeyword(id, body?.keyword)
+        );
 
-        return sendJson(res, 200, product);
+        return res.status(200).json(product);
     }
 
-    static async removeProductKeyword(req, res, id) {
-        const body = await readBody(req);
+    static async removeProductKeyword(req, res) {
+        const id = Number(req.params.id);
+        const body = req.body;
 
-        const product = await runWrite(() => service.removeProductKeyword(Number(id), body?.keyword));
+        const product = await runWrite(() =>
+            service.removeProductKeyword(id, body?.keyword)
+        );
 
-        return sendJson(res, 200, product);
+        return res.status(200).json(product);
     }
 
-    static async clearProductKeywords(req, res, id) {
-        const product = await runWrite(() => service.clearProductKeywords(Number(id)));
+    static async clearProductKeywords(req, res) {
+        const id = Number(req.params.id);
 
-        return sendJson(res, 200, product);
+        const product = await runWrite(() => service.clearProductKeywords(id));
+
+        return res.status(200).json(product);
     }
 }
 

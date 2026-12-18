@@ -6,9 +6,16 @@ const logFile = path.join(logDirectory, "requests.log");
 
 function logger(req, res) {
     const startedAt = Date.now();
-    res.on("finish", async () => {
-        const line = `[${new Date().toISOString()}] ${req.method} ${req.url} ${res.statusCode} ${Date.now() - startedAt}ms`;
+
+    res.once("finish", async () => {
+        const timestamp = new Date().toISOString();
+        const duration = Date.now() - startedAt;
+        const url = req.originalUrl ?? req.url;
+
+        const line = `[${timestamp}] [${req.requestId}] ${req.method} ${url} ${res.statusCode} ${duration}ms`;
+
         console.log(line);
+
         try {
             await fs.mkdir(logDirectory, { recursive: true });
             await fs.appendFile(logFile, line + "\n", "utf8");

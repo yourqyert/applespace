@@ -35,7 +35,7 @@ async function deleteProductById(id) {
 }
 
 // PUT
-async function editProductById(id, newData) {
+async function editProductById(id, newData, { replace = false } = {}) {
     const products = await getAllProducts();
     const index = products.findIndex(p => p.id === id);
 
@@ -44,7 +44,7 @@ async function editProductById(id, newData) {
     }
 
     products[index] = {
-        ...products[index],
+        ...(replace ? {} : products[index]),
         ...newData,
         id: id,
         createdAt: products[index].createdAt,
@@ -107,6 +107,7 @@ async function getInactiveProducts() {
 async function getFilteredProducts(filters = {}) {
     let products = await getAllProducts();
 
+    // FILTERING
     if (filters.name !== undefined) {
         products = products.filter(p =>
             p.name.toLowerCase().includes(filters.name.toLowerCase())
@@ -120,8 +121,13 @@ async function getFilteredProducts(filters = {}) {
     }
 
     if (filters.category !== undefined) {
-        const ids = new Set(Array.isArray(filters.category) ? filters.category : [Number(filters.category)]);
-        products = products.filter(product => ids.has(product.category));
+        const ids = new Set(
+            Array.isArray(filters.category)
+                ? filters.category
+                : [Number(filters.category)]
+        );
+
+        products = products.filter(p => ids.has(p.category));
     }
 
     if (filters.minPrice !== undefined) {
@@ -164,16 +170,20 @@ async function getFilteredProducts(filters = {}) {
         );
     }
 
+    // SEARCH
     if (filters.search !== undefined) {
         const search = filters.search.toLowerCase();
 
         products = products.filter(p =>
             p.name.toLowerCase().includes(search) ||
             p.brand.toLowerCase().includes(search) ||
-            p.keywords.some(k => k.toLowerCase().includes(search))
+            p.keywords.some(k =>
+                k.toLowerCase().includes(search)
+            )
         );
     }
 
+    // SORTING
     const allowedSortFields = [
         "id",
         "name",
@@ -184,34 +194,49 @@ async function getFilteredProducts(filters = {}) {
         "lastEditAt"
     ];
 
-    if (allowedSortFields.includes(filters.sortBy)) {
-        const field = filters.sortBy;
-        const order = filters.sortOrder === "desc" ? -1 : 1;
+    const sort = filters.sort ?? filters.sortBy ?? "id";
+    const order = filters.order ?? filters.sortOrder ?? "asc";
 
-        products.sort((a, b) => {
-            if (typeof a[field] === "string") {
-                return a[field].localeCompare(b[field]) * order;
-            }
-
-            return (a[field] - b[field]) * order;
-        });
+    if (!allowedSortFields.includes(sort)) {
+        throw createError("Invalid sort field", 400);
     }
 
-    if (filters.page !== undefined || filters.limit !== undefined) {
-        const page = Number(filters.page ?? 1);
-        const limit = Number(filters.limit ?? 20);
+    if (!["asc", "desc"].includes(order)) {
+        throw createError("Invalid sort order", 400);
+    }
 
-        if (!Number.isInteger(page) || page < 1 ||
-            !Number.isInteger(limit) || limit < 1) {
-            throw createError("Invalid pagination", 400);
+    const direction = order === "desc" ? -1 : 1;
+
+    products.sort((a, b) => {
+        if (typeof a[sort] === "string") {
+            return a[sort].localeCompare(b[sort]) * direction;
         }
 
-        const start = (page - 1) * limit;
+        return (a[sort] - b[sort]) * direction;
+    });
 
-        products = products.slice(start, start + limit);
+    // PAGINATION
+    const page = Number(filters.page ?? 1);
+    const limit = Number(filters.limit ?? 20);
+
+    if (!Number.isSafeInteger(page) || page < 1 ||
+        !Number.isSafeInteger(limit) || limit < 1) {
+        throw createError("Invalid pagination", 400);
     }
 
-    return products;
+    const totalItems = products.length;
+    const totalPages = Math.ceil(totalItems / limit);
+    const start = (page - 1) * limit;
+
+    return {
+        data: products.slice(start, start + limit),
+        pagination: {
+            page,
+            limit,
+            totalItems,
+            totalPages
+        }
+    };
 }
 
 // VALIDATION

@@ -1,120 +1,71 @@
+import { Router } from "express";
 import controller from "./product.controller.js";
-import { notFound, methodNotAllowed } from "../utils/http.js";
+import { createError } from "../utils/http.js";
 
-async function productRoutes(req, res, url) {
-    const method = req.method;
-    const parts = url.pathname.split("/").slice(3);
+import {
+    validateProduct,
+    validateBulkProducts,
+    validateKeyword,
+    methodNotAllowed
+} from "../middleware/index.js";
 
-    // /api/products
-    if (parts.length === 0) {
-        switch (method) {
-            case "GET":
-                return controller.getProducts(req, res, url);
+const router = Router();
 
-            case "POST":
-                return controller.addProduct(req, res);
+// ID VALIDATION
+router.param("id", (req, res, next, value) => {
+    const id = Number(value);
 
-            default:
-                return methodNotAllowed(res, "GET, POST");
-        }
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(id)) {
+        return next(createError("Route not found", 404));
     }
 
-    // STATIC ROUTES
-    if (parts.length === 1) {
-        switch (parts[0]) {
-            case "active":
-                if (method === "GET") {
-                    return controller.getActiveProducts(req, res);
-                }
-                return methodNotAllowed(res, "GET");
+    next();
+});
 
-            case "inactive":
-                if (method === "GET") {
-                    return controller.getInactiveProducts(req, res);
-                }
-                return methodNotAllowed(res, "GET");
+// MAIN ROUTES
+router.route("/")
+    .get(controller.getProducts)
+    .post(validateProduct, controller.addProduct)
+    .all(methodNotAllowed("GET", "HEAD", "POST"));
 
-            case "bulk":
-                if (method === "POST") {
-                    return controller.addProducts(req, res);
-                }
-                return methodNotAllowed(res, "POST");
-        }
-    }
+// STATIC ROUTES
+router.route("/active")
+    .get(controller.getActiveProducts)
+    .all(methodNotAllowed("GET", "HEAD"));
 
-    // ID VALIDATION
-    const id = Number(parts[0]);
+router.route("/inactive")
+    .get(controller.getInactiveProducts)
+    .all(methodNotAllowed("GET", "HEAD"));
 
-    if (!/^\d+$/.test(parts[0]) || !Number.isSafeInteger(id)) {
-        return notFound(res);
-    }
+router.route("/bulk")
+    .post(validateBulkProducts, controller.addProducts)
+    .all(methodNotAllowed("POST"));
 
-    // /api/products/:id
-    if (parts.length === 1) {
-        switch (method) {
-            case "GET":
-                return controller.getProductById(req, res, id);
+// CRUD
+router.route("/:id")
+    .get(controller.getProductById)
+    .put(validateProduct, controller.editProduct)
+    .patch(validateProduct, controller.patchProduct)
+    .delete(controller.deleteProduct)
+    .all(methodNotAllowed("GET", "HEAD", "PUT", "PATCH", "DELETE"));
 
-            case "PUT":
-                return controller.editProduct(req, res, id);
+// ACTIVATION
+router.route("/:id/activate")
+    .patch(controller.activateProduct)
+    .all(methodNotAllowed("PATCH"));
 
-            case "PATCH":
-                return controller.patchProduct(req, res, id);
+router.route("/:id/deactivate")
+    .patch(controller.deactivateProduct)
+    .all(methodNotAllowed("PATCH"));
 
-            case "DELETE":
-                return controller.deleteProduct(req, res, id);
+// KEYWORDS
+router.route("/:id/keywords")
+    .post(validateKeyword, controller.addProductKeyword)
+    .delete(controller.clearProductKeywords)
+    .all(methodNotAllowed("POST", "DELETE"));
 
-            default:
-                return methodNotAllowed(res, "GET, PUT, PATCH, DELETE");
-        }
-    }
+router.route("/:id/keywords/remove")
+    .delete(validateKeyword, controller.removeProductKeyword)
+    .all(methodNotAllowed("DELETE"));
 
-    // /api/products/:id/...
-    if (parts.length === 2) {
-        switch (parts[1]) {
-
-            // ACTIVATION
-            case "activate":
-                if (method === "PATCH") {
-                    return controller.activateProduct(req, res, id);
-                }
-                return methodNotAllowed(res, "PATCH");
-
-            case "deactivate":
-                if (method === "PATCH") {
-                    return controller.deactivateProduct(req, res, id);
-                }
-                return methodNotAllowed(res, "PATCH");
-
-            // KEYWORDS
-            case "keywords":
-                switch (method) {
-                    case "POST":
-                        return controller.addProductKeyword(req, res, id);
-
-                    case "DELETE":
-                        return controller.clearProductKeywords(req, res, id);
-
-                    default:
-                        return methodNotAllowed(res, "POST, DELETE");
-                }
-        }
-    }
-
-    // /api/products/:id/keywords/remove
-    if (
-        parts.length === 3 &&
-        parts[1] === "keywords" &&
-        parts[2] === "remove"
-    ) {
-        if (method === "DELETE") {
-            return controller.removeProductKeyword(req, res, id);
-        }
-
-        return methodNotAllowed(res, "DELETE");
-    }
-
-    return notFound(res);
-}
-
-export default productRoutes;
+export default router;

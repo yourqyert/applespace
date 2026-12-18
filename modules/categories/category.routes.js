@@ -1,68 +1,45 @@
+import { Router } from "express";
 import controller from "./category.controller.js";
-import { notFound, methodNotAllowed } from "../utils/http.js";
+import { createError } from "../utils/http.js";
+import {
+    validateCategory,
+    methodNotAllowed
+} from "../middleware/index.js";
 
-async function categoryRoutes(req, res, url) {
-    const method = req.method;
-    const parts = url.pathname.split("/").slice(3);
+const router = Router();
 
-    // /api/categories
-    if (parts.length === 0) {
-        switch (method) {
-            case "GET":
-                return controller.getCategories(req, res, url);
+// ID VALIDATION
+router.param("id", (req, res, next, value) => {
+    const id = Number(value);
 
-            case "POST":
-                return controller.addCategory(req, res);
-
-            default:
-                return methodNotAllowed(res, "GET, POST");
-        }
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(id)) {
+        return next(createError("Route not found", 404));
     }
 
-    const id = Number(parts[0]);
+    next();
+});
 
-    if (!/^\d+$/.test(parts[0]) || !Number.isSafeInteger(id)) {
-        return notFound(res);
-    }
+// MAIN ROUTES
+router.route("/")
+    .get(controller.getCategories)
+    .post(validateCategory, controller.addCategory)
+    .all(methodNotAllowed("GET", "HEAD", "POST"));
 
-    // /api/categories/:id
-    if (parts.length === 1) {
-        switch (method) {
-            case "GET":
-                return controller.getCategoryById(req, res, id);
+// CRUD
+router.route("/:id")
+    .get(controller.getCategoryById)
+    .put(validateCategory, controller.editCategory)
+    .patch(validateCategory, controller.patchCategory)
+    .delete(controller.deleteCategory)
+    .all(methodNotAllowed("GET", "HEAD", "PUT", "PATCH", "DELETE"));
 
-            case "PUT":
-                return controller.editCategory(req, res, id);
+// ACTIVATION
+router.route("/:id/activate")
+    .patch(controller.activateCategory)
+    .all(methodNotAllowed("PATCH"));
 
-            case "PATCH":
-                return controller.patchCategory(req, res, id);
+router.route("/:id/deactivate")
+    .patch(controller.deactivateCategory)
+    .all(methodNotAllowed("PATCH"));
 
-            case "DELETE":
-                return controller.deleteCategory(req, res, id);
-
-            default:
-                return methodNotAllowed(res, "GET, PUT, PATCH, DELETE");
-        }
-    }
-
-    // /api/categories/:id/...
-    if (parts.length === 2) {
-        switch (parts[1]) {
-            case "activate":
-                if (method === "PATCH") {
-                    return controller.activateCategory(req, res, id);
-                }
-                return methodNotAllowed(res, "PATCH");
-
-            case "deactivate":
-                if (method === "PATCH") {
-                    return controller.deactivateCategory(req, res, id);
-                }
-                return methodNotAllowed(res, "PATCH");
-        }
-    }
-
-    return notFound(res);
-}
-
-export default categoryRoutes;
+export default router;

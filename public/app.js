@@ -1,370 +1,342 @@
-const filter = document.querySelector("#filter");
-const productSearch = document.querySelector("#product-search");
-const catalog = document.querySelector("#products");
-const catalogError = document.querySelector("#catalog-error");
-const form = document.querySelector("#product-form");
-const productFields = document.querySelector("#product-fields");
-form.prepend(productFields.content.cloneNode(true));
-const categorySelect = form.elements.category;
-categorySelect.id = "category";
-const productStatus = document.querySelector("#product-status");
-const message = document.querySelector("#form-message");
-const categoryForm = document.querySelector("#category-form");
-const categoryFields = document.querySelector("#category-fields");
-categoryForm.prepend(categoryFields.content.cloneNode(true));
-const categoryList = document.querySelector("#category-list");
-const categoryListStatus = document.querySelector("#category-list-status");
-const categoryMessage = document.querySelector("#category-message");
-const categories = new Map();
-let requestNumber = 0;
-let searchTimer;
 
-async function request(url, options) {
-    const response = await fetch(url, options);
+const $ = id => document.getElementById(id);
+const dialog = document.querySelector("dialog");
+const form = $("editor");
+const money = new Intl.NumberFormat("en-KZ", { maximumFractionDigits: 2 });
+const products = "products";
+let resource = products;
+let categories = new Map();
+let page = 1;
+
+let requestId = 0;
+let timer, toastTimer;
+
+function element(tag, text, style) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (style) node.className = style;
+    return node;
+}
+
+function button(label, action) {
+    const node = element("button", label);
+    node.type = "button";
+    node.onclick = action;
+    return node;
+}
+
+async function api(path, method = "GET", body) {
+    const response = await fetch("/api/" + path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: JSON.stringify(body)
+    });
     if (response.status === 204) return;
-    const data = await response.json();
+    const result = await response.json();
     if (!response.ok) {
-        const error = new Error(data.error || "Request failed");
-        error.status = response.status;
-        throw error;
+        if (response.status === 409) throw new Error("Move the products in this category before deleting it.");
+        throw new Error(result.details?.map(d => d.message).join(". ") || result.message || result.error);
     }
+    return result;
+}
+
+async function all(path) {
+    const records = [];
+    for (let n = 1; ; n++) {
+        const {data, pagination} = await api(`${path}?limit=200&page=${n}`);
+        records.push(...data);
+        if (n >= pagination.totalPages) return records;
+    }
+}
+
+function categoryOptions(select, placeholder) {
+    select.replaceChildren(new Option(placeholder, ""));
+    for (const c of categories.values()) select.add(new Option(c.name, c.id));
+}
+
+let pendingSummary;
+async function summary() {
+    const [items, groups] = await Promise.all([all(products), all("categories")]);
+    categories = new Map(groups.map(c => [c.id, c]));
+    const previous = $("filter").value;
+    categoryOptions($("filter"), "All categories");
+    if (previous && categories.has(Number(previous))) $("filter").value = previous;
+    $("total").textContent = items.length;
+    $("units").textContent = items.reduce((sum, item) => sum + item.stock, 0);
+    $("low").textContent = items.filter(item => item.stock <= 5).length;
+    $("count").textContent = groups.length;
+}
+
+function card(item) {
+    const product = resource === products;
+    const article = element("article", undefined, "product");
+    const subtitle = product
+        ? item.brand + " · " + (categories.get(item.category)?.name ?? "Uncategorized")
+        : "Category · #" + item.id;
+    const heading = element("h3");
+    const name = button(item.name, () => openRecord(item, "view"));
+    name.className = "name";
+    heading.append(name);
+    article.append(element("small", subtitle), heading);
+    if (!item.isActive) heading.append(element("small", "Inactive", "inactive"));
+    if (product) {
+        const stock = element("span", item.stock ? item.stock + " in stock" : "Sold out",
+            item.stock <= 5 ? "limited" : "available");
+        const line = element("div", undefined, "numbers");
+        line.append(element("b", money.format(item.price) + " ₸"), stock);
+        article.append(line);
+    } else {
+        article.append(element("p", item.description), element("small", item.keywords.join(", ")));
+    }
+
+    const actions = element("div", undefined, "product-actions");
+    for (const [label, mode, style] of [["Edit", "edit", "secondary"], ["Delete", "delete", "danger"]]) {
+        const action = button(label, () => openRecord(item, mode));
+        action.className = style;
+        action.setAttribute("aria-label", label + " " + item.name);
+        actions.append(action);
+    }
+    const details = button("Details", () => openRecord(item, "view"));
+    details.className = "details";
+    details.setAttribute("aria-label", "Details " + item.name);
+    actions.append(details);
+    article.append(actions);
+    return article;
+}
+
+async function load(refresh = false) {
+    clearTimeout(timer);
+    const current = ++requestId;
+    const lowOnly = $("low-toggle").getAttribute("aria-pressed") === "true";
+    const count = [$("filter").value, $("status").value, $("sort").value !== "id", $("direction").value !== "asc", lowOnly].filter(Boolean).length;
+    $("toggle").textContent = count ? "Filters (" + count + ")" : "Filters";
+    $("reset").disabled = !count && !$("search").value;
+    $("feedback").textContent = "Loading…";
+    $("prev").disabled = $("next").disabled = true;
+    $("records").setAttribute("aria-busy", "true");
+    $("range").textContent = $("page").textContent = "";
+    try {
+        if (refresh || !pendingSummary) pendingSummary = summary();
+        await pendingSummary;
+        if (current !== requestId) return;
+        const query = new URLSearchParams({ sort: $("sort").value, order: $("direction").value, page, limit: $("limit").value });
+        if ($("search").value.trim()) query.set("search", $("search").value.trim());
+        if ($("status").value) query.set("isActive", $("status").value);
+        if (resource === products && $("filter").value) query.set("category", $("filter").value);
+        if (lowOnly) query.set("maxStock", "5");
+        const {data, pagination} = await api(resource + "?" + query);
+        if (current !== requestId) return;
+        const {limit, totalItems, totalPages} = pagination;
+        if (page > Math.max(1, totalPages)) {
+            page = Math.max(1, totalPages);
+            return load();
+        }
+        $("feedback").textContent = "";
+        if (!data.length) {
+            $("feedback").append("No matching " + resource + ". ", button("Reset filters", () => switchTab(resource)));
+        }
+        $("records").replaceChildren(...data.map(card));
+        const start = (page - 1) * limit;
+        $("range").textContent = totalItems ? `${start + 1}–${start + data.length} of ${totalItems} ${resource}` : "0 " + resource;
+        $("page").textContent = page + " / " + Math.max(1, totalPages);
+        $("prev").disabled = page === 1;
+        $("next").disabled = page >= totalPages;
+    } catch (err) {
+        if (current !== requestId) return;
+        $("records").replaceChildren();
+        $("feedback").replaceChildren(err.message + " ", button("Retry", () => load(true)));
+    } finally {
+        if (current === requestId) $("records").removeAttribute("aria-busy");
+    }
+}
+
+function switchTab(tab) {
+    resource = tab;
+    const isProduct = tab === products;
+    for (const id of [products, "categories"]) $(id).setAttribute("aria-pressed", id === tab);
+    $("add").textContent = isProduct ? "Add product" : "Add category";
+    $("search").placeholder = "Search " + tab + "…";
+    $("search").value = $("filter").value = $("status").value = "";
+    $("category-filter").hidden = $("low-toggle").hidden = !isProduct;
+    $("low-toggle").setAttribute("aria-pressed", "false");
+    const sorts = {id: "ID", name: "Name", ...(isProduct && {price: "Price", stock: "Stock", brand: "Brand"}), createdAt: "Date added"};
+    $("sort").replaceChildren(...Object.entries(sorts).map(([key, title]) => new Option(title, key)));
+    $("direction").value = "asc";
+    page = 1;
+    load(true);
+}
+
+function editFields(item) {
+    for (const id of ["common", resource === products ? "product" : "category", "extra"]) {
+        $("fields").append($(id).content.cloneNode(true));
+    }
+    if (resource === products) categoryOptions(form.elements.category, "Select category");
+    if (!item) return;
+    for (const input of $("fields").querySelectorAll("[name]")) {
+        const value = item[input.name];
+        if (input.type === "checkbox") input.checked = value;
+        else input.value = Array.isArray(value) ? value.join(", ") : value;
+    }
+}
+
+function values() {
+    const fields = form.elements;
+    const data = {
+        name: fields.name.value.trim(),
+        keywords: fields.keywords.value.split(",").map(word => word.trim()).filter(Boolean),
+        isActive: fields.isActive.checked
+    };
+    if (resource === products) {
+        data.brand = fields.brand.value.trim();
+        data.category = Number(fields.category.value);
+        data.price = fields.price.valueAsNumber;
+        data.stock = fields.stock.valueAsNumber;
+    } else data.description = fields.description.value.trim();
     return data;
 }
 
-function categorySelects() {
-    return [filter, categorySelect, ...catalog.querySelectorAll("select[name=category]")];
-}
-
-function showCategory(category) {
-    categories.set(category.id, category);
-    for (const select of categorySelects()) {
-        const option = select.querySelector(`option[value="${category.id}"]`);
-        if (option) option.textContent = category.name;
-        else select.add(new Option(category.name, category.id));
+function details(item) {
+    const list = element("dl", undefined, "wide");
+    for (let [key, value] of Object.entries(item)) {
+        if (key === "category") value = categories.get(value)?.name ?? value;
+        if (key === "price") value = money.format(value) + " ₸";
+        if (key === "isActive") value = value ? "Active" : "Inactive";
+        if (key.endsWith("At")) value = new Date(value).toLocaleString();
+        if (Array.isArray(value)) value = value.join(", ");
+        list.append(element("dt", key.replace(/([A-Z])/g, " $1")), element("dd", value === "" ? "—" : value));
     }
-    for (const label of catalog.querySelectorAll(`[data-category-id="${category.id}"]`)) {
-        label.textContent = category.name;
-    }
-    const row = categoryList.querySelector(`[data-id="${category.id}"]`);
-    const updated = categoryRow(category);
-    if (row) row.replaceWith(updated);
-    else categoryList.append(updated);
-    return updated;
+    $("fields").append(list);
 }
 
-function parseKeywords(value) {
-    return value.split(",").map(keyword => keyword.trim()).filter(Boolean);
-}
-
-function productValues(productForm) {
-    const fields = productForm.elements;
-    return {
-        name: fields.name.value,
-        brand: fields.brand.value,
-        price: fields.price.valueAsNumber,
-        stock: fields.stock.valueAsNumber,
-        category: Number(fields.category.value),
-        isActive: fields.isActive.checked,
-        keywords: parseKeywords(fields.keywords.value)
-    };
-}
-
-function actionButton(label, className) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = className;
-    button.textContent = label;
-    return button;
-}
-
-function editProduct(card, product, actions) {
-    const editor = document.createElement("form");
-    editor.className = "product-editor";
-    editor.setAttribute("aria-label", `Edit ${product.name}`);
-    editor.append(productFields.content.cloneNode(true));
-    const fields = editor.elements;
-    for (const category of categories.values()) {
-        fields.category.add(new Option(category.name, category.id));
-    }
-    for (const key of ["name", "brand", "price", "stock", "category"]) {
-        fields[key].value = product[key];
-    }
-    fields.price.step = "any";
-    fields.isActive.checked = product.isActive;
-    fields.keywords.value = product.keywords.join(", ");
-    attachEditor(card, actions, editor, productValues, `/api/products/${product.id}`, async updated => {
-        productStatus.textContent = `${updated.name} updated.`;
-        await loadProducts();
-    });
-}
-
-function attachEditor(card, actions, editor, readValues, path, onSaved) {
-    const initial = readValues(editor);
-    const save = actionButton("Save changes", "save");
-    save.type = "submit";
-    const cancel = actionButton("Cancel", "secondary");
-    const buttons = document.createElement("div");
-    buttons.className = "product-actions";
-    buttons.append(save, cancel);
-    const error = document.createElement("small");
-    error.className = "error";
-    error.setAttribute("role", "alert");
-    editor.append(buttons, error);
-    actions.hidden = true;
-    card.append(editor);
-    editor.elements.name.focus();
-
-    function closeEditor() {
-        editor.remove();
-        actions.hidden = false;
-        actions.firstElementChild.focus();
-    }
-    cancel.addEventListener("click", closeEditor);
-    editor.addEventListener("submit", async event => {
-        event.preventDefault();
-        if (save.disabled) return;
-        const changes = {};
-        for (const [key, value] of Object.entries(readValues(editor))) {
-            if (JSON.stringify(value) !== JSON.stringify(initial[key])) changes[key] = value;
-        }
-        if (!Object.keys(changes).length) return closeEditor();
-        save.disabled = cancel.disabled = true;
-        error.textContent = "";
-        try {
-            const updated = await request(path, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(changes)
-            });
-            editor.remove();
-            actions.hidden = false;
-            await onSaved(updated);
-        } catch (err) {
-            error.textContent = err.message;
-        } finally {
-            save.disabled = cancel.disabled = false;
-        }
-    });
-}
-
-function categoryValues(form) {
-    const fields = form.elements;
-    return {
-        name: fields.name.value.trim(),
-        description: fields.description.value.trim(),
-        keywords: parseKeywords(fields.keywords.value),
-        isActive: fields.isActive.checked
-    };
-}
-
-function categoryRow(category) {
-    const row = document.createElement("li");
-    row.dataset.id = category.id;
-    const title = document.createElement("h3");
-    title.textContent = category.name;
-    const description = document.createElement("p");
-    description.textContent = category.description;
-    const meta = document.createElement("small");
-    meta.textContent = [category.isActive ? "Active" : "Inactive", ...category.keywords].join(" · ");
-    const actions = document.createElement("div");
-    actions.className = "product-actions";
-    const edit = actionButton("Edit", "secondary");
-    const remove = actionButton("Delete", "danger");
-    actions.append(edit, remove);
-    const error = document.createElement("p");
-    error.className = "error";
-    error.setAttribute("role", "alert");
-    row.append(title, description, meta, actions, error);
-    const path = `/api/categories/${category.id}`;
-    edit.addEventListener("click", () => {
-        error.textContent = "";
-        const editor = document.createElement("form");
-        editor.className = "category-editor";
-        editor.setAttribute("aria-label", `Edit ${category.name}`);
-        editor.append(categoryFields.content.cloneNode(true));
-        const fields = editor.elements;
-        fields.name.value = category.name;
-        fields.description.value = category.description;
-        fields.keywords.value = category.keywords.join(", ");
-        fields.isActive.checked = category.isActive;
-        attachEditor(row, actions, editor, categoryValues, path, updated => {
-            showCategory(updated).querySelector("button").focus();
-            categoryListStatus.textContent = `${updated.name} updated.`;
-        });
-    });
-    remove.addEventListener("click", async () => {
-        if (!window.confirm(`Delete category “${category.name}”?`)) return;
-        edit.disabled = remove.disabled = true;
-        error.textContent = "";
-        try {
-            await request(path, { method: "DELETE" });
-            const resetFilter = filter.value === String(category.id);
-            categories.delete(category.id);
-            for (const select of categorySelects()) {
-                const selected = select.value === String(category.id);
-                select.querySelector(`option[value="${category.id}"]`)?.remove();
-                if (selected) select.value = "";
-            }
-            row.remove();
-            categoryListStatus.textContent = categories.size ? `${category.name} deleted.` : "No categories yet.";
-            if (resetFilter) await loadProducts();
-        } catch (err) {
-            error.textContent = err.status === 409
-                ? "This category contains products. Move them to another category before deleting it."
-                : err.message;
-        } finally {
-            edit.disabled = remove.disabled = false;
-        }
-    });
-    return row;
-}
-
-function renderProducts(products) {
-    const editing = new Map();
-    for (const editor of catalog.querySelectorAll(".product-editor")) {
-        const card = editor.closest(".product");
-        editing.set(card.dataset.id, card);
-    }
-    catalog.replaceChildren();
-    if (!products.length) {
-        catalog.textContent = "No products found.";
+async function openRecord(record, mode) {
+    const token = ++dialogVersion;
+    const noun = resource === products ? "product" : "category";
+    const path = record ? resource + "/" + record.id : resource;
+    const deleting = mode === "delete";
+    const viewing = mode === "view";
+    $("title").textContent = viewing ? record.name : ({create:"Add", edit:"Edit", delete:"Delete"})[mode] + " " + noun;
+    $("fields").replaceChildren();
+    $("controls").replaceChildren();
+    $("error").textContent = "";
+    form.onsubmit = e => e.preventDefault();
+    if (!dialog.open) dialog.showModal();
+    if (mode === "create" && resource === products && !categories.size) {
+        $("error").textContent = "Create a category first.";
+        $("controls").append(button("Add category", () => {
+            dialog.close();
+            switchTab("categories");
+            openRecord(null, "create");
+        }));
         return;
     }
-    for (const product of products) {
-        const existing = editing.get(String(product.id));
-        if (existing) {
-            catalog.append(existing);
-            continue;
+    let item = record;
+    if (record && !deleting) {
+        $("fields").textContent = "Loading…";
+        try {
+            item = await api(path);
+            if (token !== dialogVersion || !dialog.open) return;
+        } catch (err) {
+            if (token === dialogVersion) $("error").textContent = err.message;
+            return;
+        } finally {
+            if (token === dialogVersion) $("fields").replaceChildren();
         }
-        const card = document.createElement("article");
-        card.className = "product";
-        card.dataset.id = product.id;
-        const brand = document.createElement("small");
-        const categoryLabel = document.createElement("span");
-        categoryLabel.dataset.categoryId = product.category;
-        categoryLabel.textContent = categories.get(product.category)?.name ?? "Uncategorized";
-        brand.append(product.brand + " · ", categoryLabel);
-        const name = document.createElement("h3");
-        name.textContent = product.name;
-        const price = document.createElement("p");
-        price.className = "price";
-        price.textContent = new Intl.NumberFormat("en-KZ", { style: "currency", currency: "KZT", maximumFractionDigits: 2 }).format(product.price);
-        const stock = document.createElement("small");
-        stock.textContent = `${product.stock} in stock${product.isActive ? "" : " · Inactive"}`;
-        const details = document.createElement("a");
-        details.href = `/explorer?product=${encodeURIComponent(product.id)}`;
-        details.textContent = `View API · #${product.id}`;
-        const actions = document.createElement("div");
-        actions.className = "product-actions";
-        const edit = actionButton("Edit", "secondary");
-        const remove = actionButton("Delete", "danger");
-        edit.addEventListener("click", () => editProduct(card, product, actions));
-        remove.addEventListener("click", async () => {
-            if (!window.confirm(`Delete “${product.name}” from the catalog?`)) return;
-            edit.disabled = remove.disabled = true;
-            try {
-                await request(`/api/products/${product.id}`, { method: "DELETE" });
-                card.remove();
-                productStatus.textContent = `${product.name} deleted.`;
-                await loadProducts();
-            } catch (error) {
-                catalogError.textContent = error.message;
-            } finally {
-                edit.disabled = remove.disabled = false;
+    }
+    if (viewing) {
+        details(item);
+        if (resource === products) {
+            const link = element("a", "View in API Explorer", "wide");
+            link.href = "/explorer?product=" + encodeURIComponent(item.id);
+            $("fields").append(link);
+        }
+        const edit = button("Edit " + noun, () => openRecord(item, "edit"));
+        edit.className = "primary";
+        $("controls").append(button(item.isActive ? "Deactivate" : "Activate",
+            () => save(path, "PATCH", {isActive: !item.isActive}, item.name + " updated")), edit);
+        return;
+    }
+    if (deleting) {
+        $("fields").append(element("p", `Delete “${item.name}”? This cannot be undone.`, "wide"));
+    } else {
+        editFields(item);
+        form.elements.name.focus();
+    }
+    const initial = deleting ? null : values();
+    const submit = element("button", deleting ? "Delete" : item ? "Save changes" : "Add " + noun,
+        deleting ? "danger" : "primary");
+    submit.type = "submit";
+    $("controls").append(button("Cancel", () => dialog.close()), submit);
+    form.onsubmit = event => {
+        event.preventDefault();
+        if (deleting) return save(path, "DELETE", undefined, item.name + " deleted");
+        const body = values();
+        const message = body.name + (item ? " updated" : " added");
+        if (item) {
+            for (const key of Object.keys(body)) {
+                if (JSON.stringify(body[key]) === JSON.stringify(initial[key])) delete body[key];
             }
-        });
-        actions.append(edit, remove);
-        card.append(brand, name, price, stock, details, actions);
-        catalog.append(card);
-    }
-}
-
-async function loadProducts() {
-    clearTimeout(searchTimer);
-    const current = ++requestNumber;
-    catalogError.textContent = "";
-    try {
-        const query = new URLSearchParams();
-        const name = productSearch.value.trim();
-        if (name) query.set("name", name);
-        if (filter.value) query.set("category", filter.value);
-        const products = await request(query.size ? `/api/products?${query}` : "/api/products");
-        if (current === requestNumber) renderProducts(products);
-    } catch (error) {
-        if (current === requestNumber) catalogError.textContent = error.message;
-    }
-}
-
-filter.addEventListener("change", loadProducts);
-productSearch.addEventListener("input", () => {
-    ++requestNumber;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(loadProducts, 150);
-});
-categoryForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    const saveCategory = categoryForm.querySelector("[type=submit]");
-    if (saveCategory.disabled) return;
-    saveCategory.disabled = true;
-    categoryMessage.textContent = "";
-    try {
-        const category = await request("/api/categories", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(categoryValues(categoryForm))
-        });
-        showCategory(category);
-        categoryListStatus.textContent = "";
-        categorySelect.value = String(category.id);
-        categoryForm.reset();
-        categoryMessage.className = "success";
-        categoryMessage.textContent = `Category “${category.name}” added.`;
-    } catch (error) {
-        categoryMessage.className = "error";
-        categoryMessage.textContent = error.message;
-    } finally {
-        saveCategory.disabled = false;
-    }
-});
-
-form.addEventListener("submit", async event => {
-    event.preventDefault();
-    const submit = form.querySelector("button");
-    submit.disabled = true;
-    message.textContent = "";
-    try {
-        const product = await request("/api/products", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(productValues(form))
-        });
-        message.className = "success";
-        message.textContent = `${product.name} added successfully.`;
-        form.reset();
-        filter.value = String(product.category);
-        if (!product.name.toLowerCase().includes(productSearch.value.trim().toLowerCase())) {
-            productSearch.value = "";
+            if (!Object.keys(body).length) return dialog.close();
         }
-        await loadProducts();
-    } catch (error) {
-        message.className = "error";
-        message.textContent = error.message;
-    } finally {
-        submit.disabled = false;
-    }
-});
-
-async function init() {
-    try {
-        const records = await request("/api/categories");
-        records.forEach(showCategory);
-        if (!categories.size) categoryListStatus.textContent = "No categories yet.";
-    } catch (error) {
-        categoryListStatus.textContent = error.message;
-        message.className = "error";
-        message.textContent = error.message;
-    }
-    await loadProducts();
+        save(path, item ? "PATCH" : "POST", body, message);
+    };
 }
 
-init();
+async function save(path, method, body, message) {
+    const buttons = dialog.querySelectorAll("button");
+    buttons.forEach(b => b.disabled = true);
+    $("error").textContent = "";
+    try {
+        await api(path, method, body);
+        dialog.close();
+        clearTimeout(toastTimer);
+        $("toast").textContent = message;
+        toastTimer = setTimeout(() => $("toast").textContent = "", 3200);
+        if (method === "POST") {
+            $("search").value = $("status").value = $("filter").value = "";
+            $("low-toggle").setAttribute("aria-pressed", "false");
+            $("sort").value = "id";
+            $("direction").value = "desc";
+            page = 1;
+        }
+        load(true);
+    } catch (err) {
+        $("error").textContent = err.message;
+    } finally {
+        buttons.forEach(b => b.disabled = false);
+    }
+}
+
+let dialogVersion = 0;
+dialog.oncancel = e => { if ($("close").disabled) e.preventDefault(); };
+$("close").onclick = () => dialog.close();
+$("add").onclick = () => openRecord(null, "create");
+for (const tab of [products, "categories"]) $(tab).onclick = () => switchTab(tab);
+function firstPage() {
+    page = 1;
+    load();
+}
+for (const key of ["filter", "status", "sort", "direction", "limit"]) $(key).onchange = firstPage;
+$("search").oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(firstPage, 220);
+};
+
+$("toggle").onclick = () => {
+    const expanded = $("toggle").getAttribute("aria-expanded") === "true";
+    $("toggle").setAttribute("aria-expanded", String(!expanded));
+};
+$("low-toggle").onclick = () => {
+    const active = $("low-toggle").getAttribute("aria-pressed") === "true";
+    $("low-toggle").setAttribute("aria-pressed", String(!active));
+    firstPage();
+};
+$("reset").onclick = () => switchTab(resource);
+function changePage(delta) {
+    page += delta;
+    load();
+    const filters = document.querySelector(".catalog-filters");
+    if (filters.getBoundingClientRect().top < 0) filters.scrollIntoView();
+}
+$("prev").onclick = () => changePage(-1);
+$("next").onclick = () => changePage(1);
+switchTab(products);

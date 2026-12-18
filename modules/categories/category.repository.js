@@ -31,6 +31,7 @@ async function getCategoryById(id) {
 async function getFilteredCategories(filters = {}) {
     let categories = await getAllCategories();
 
+    // FILTERING
     if (filters.name !== undefined) {
         categories = categories.filter(c =>
             c.name.toLowerCase().includes(filters.name.toLowerCase())
@@ -43,6 +44,7 @@ async function getFilteredCategories(filters = {}) {
         );
     }
 
+    // SEARCH
     if (filters.search !== undefined) {
         const search = filters.search.toLowerCase();
 
@@ -53,7 +55,62 @@ async function getFilteredCategories(filters = {}) {
         );
     }
 
-    return categories;
+    // SORTING
+    const sort = filters.sort ?? filters.sortBy ?? "id";
+    const order = filters.order ?? filters.sortOrder ?? "asc";
+
+    const allowedSortFields = [
+        "id",
+        "name",
+        "description",
+        "createdAt",
+        "lastEditAt"
+    ];
+
+    if (!allowedSortFields.includes(sort)) {
+        throw createError("Invalid sort field", 400);
+    }
+
+    if (!["asc", "desc"].includes(order)) {
+        throw createError("Invalid sort order", 400);
+    }
+
+    categories.sort((a, b) => {
+        const first = a[sort];
+        const second = b[sort];
+
+        const result = typeof first === "string"
+            ? first.localeCompare(second)
+            : first - second;
+
+        return order === "asc" ? result : -result;
+    });
+
+    // PAGINATION
+    const page = Number(filters.page ?? 1);
+    const limit = Number(filters.limit ?? 20);
+
+    if (!Number.isSafeInteger(page) || page < 1) {
+        throw createError("Invalid page", 400);
+    }
+
+    if (!Number.isSafeInteger(limit) || limit < 1) {
+        throw createError("Invalid limit", 400);
+    }
+
+    const totalItems = categories.length;
+    const totalPages = Math.ceil(totalItems / limit);
+    const start = (page - 1) * limit;
+
+    return {
+        data: categories.slice(start, start + limit),
+        pagination: {
+            page,
+            limit,
+            totalItems,
+            totalPages
+        }
+    };
 }
 
 // POST

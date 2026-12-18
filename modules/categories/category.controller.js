@@ -1,13 +1,18 @@
 import * as service from "./category.service.js";
 import { runWrite } from "../utils/storage.js";
-
-import { sendJson, sendNoContent, createError, readBody } from "../utils/http.js";
+import { createError } from "../utils/http.js";
 
 class CategoryController {
 
     // GET
-    static async getCategories(req, res, url) {
-        const filters = Object.fromEntries(url.searchParams);
+    static async getCategories(req, res) {
+        const filters = { ...req.query };
+
+        for (const [key, value] of Object.entries(filters)) {
+            if (typeof value !== "string") {
+                throw createError(`Invalid ${key}`, 400);
+            }
+        }
 
         if (filters.isActive !== undefined) {
             if (!["true", "false"].includes(filters.isActive)) {
@@ -19,60 +24,84 @@ class CategoryController {
 
         const categories = await service.getFilteredCategories(filters);
 
-        return sendJson(res, 200, categories);
+        return res.status(200).json(categories);
     }
 
-    static async getCategoryById(req, res, id) {
-        const category = await service.getCategoryById(Number(id));
+    static async getCategoryById(req, res) {
+        const id = Number(req.params.id);
+        const category = await service.getCategoryById(id);
 
         if (!category) {
             throw createError("Category not found", 404);
         }
 
-        return sendJson(res, 200, category);
+        return res.status(200).json(category);
     }
 
     // POST
     static async addCategory(req, res) {
-        const body = await readBody(req);
-        const category = await runWrite(() => service.addCategory(body));
+        const body = req.body;
+        const category = await runWrite(() =>
+            service.addCategory(body)
+        );
 
-        return sendJson(res, 201, category);
+        return res.status(201).json(category);
     }
 
     // PUT
-    static async editCategory(req, res, id) {
-        const body = await readBody(req);
-        const category = await runWrite(() => service.editCategoryById(Number(id), body));
+    static async editCategory(req, res) {
+        const id = Number(req.params.id);
+        const body = req.body;
 
-        return sendJson(res, 200, category);
+        const category = await runWrite(() =>
+            service.editCategoryById(id, body)
+        );
+
+        return res.status(200).json(category);
     }
 
     // PATCH
-    static async patchCategory(req, res, id) {
-        const body = await readBody(req);
-        const updated = await runWrite(() => service.patchCategoryById(id, body));
-        return sendJson(res, 200, updated);
+    static async patchCategory(req, res) {
+        const id = Number(req.params.id);
+        const body = req.body;
+
+        const updated = await runWrite(() =>
+            service.patchCategoryById(id, body)
+        );
+
+        return res.status(200).json(updated);
     }
 
     // DELETE
-    static async deleteCategory(req, res, id) {
-        await runWrite(() => service.deleteCategoryById(Number(id)));
+    static async deleteCategory(req, res) {
+        const id = Number(req.params.id);
 
-        return sendNoContent(res);
+        await runWrite(() =>
+            service.deleteCategoryById(id)
+        );
+
+        return res.status(204).end();
     }
 
     // ACTIVATION
-    static async activateCategory(req, res, id) {
-        const category = await runWrite(() => service.activateCategory(Number(id)));
+    static async activateCategory(req, res) {
+        const id = Number(req.params.id);
 
-        return sendJson(res, 200, category);
+        const category = await runWrite(() =>
+            service.activateCategory(id)
+        );
+
+        return res.status(200).json(category);
     }
 
-    static async deactivateCategory(req, res, id) {
-        const category = await runWrite(() => service.deactivateCategory(Number(id)));
+    static async deactivateCategory(req, res) {
+        const id = Number(req.params.id);
 
-        return sendJson(res, 200, category);
+        const category = await runWrite(() =>
+            service.deactivateCategory(id)
+        );
+
+        return res.status(200).json(category);
     }
 }
 
